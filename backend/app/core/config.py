@@ -1,6 +1,7 @@
 """Typed application configuration."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -21,7 +22,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     debug: bool = False
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-    database_url: str = "sqlite:///./rakshak.db"
+    database_url: str = f"sqlite:///{Path(__file__).resolve().parents[3] / 'rakshak.db'}"
 
 
 @lru_cache(maxsize=1)

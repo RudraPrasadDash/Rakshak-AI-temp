@@ -2,6 +2,7 @@
 
 import pytest
 from pydantic import ValidationError
+from pathlib import Path
 
 from backend.app.core.config import Settings
 
@@ -37,3 +38,14 @@ def test_invalid_environment_value_fails_validation() -> None:
 def test_invalid_log_level_fails_validation() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, log_level="TRACE")
+
+
+def test_default_sqlite_path_is_absolute_and_cwd_independent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first = Settings(_env_file=None).database_url
+    monkeypatch.chdir(tmp_path)
+    second = Settings(_env_file=None).database_url
+
+    assert first == second
+    assert first.startswith("sqlite:////")

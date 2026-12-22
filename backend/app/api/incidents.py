@@ -4,6 +4,17 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from backend.app.db.dependencies import get_db
+from backend.app.extraction.contracts import (
+    ExtractionResult,
+    SequenceDisposition,
+    TextSegment,
+)
+from backend.app.extraction.errors import (
+    SegmentIncidentMismatchError,
+    SegmentSequenceConflictError,
+)
+from backend.app.extraction.service import ExtractionService
+from backend.app.incident.models import EvidenceType
 from backend.app.incident.schemas import (
     CloseRequest,
     EvidenceCreate,
@@ -83,6 +94,45 @@ def list_evidence(
     incident_id: str, incident_service: IncidentService = Depends(service)
 ) -> list[EvidenceResponse]:
     return incident_service.list_evidence(incident_id)
+
+
+@router.post(
+    "/incidents/{incident_id}/segments",
+    response_model=ExtractionResult,
+    status_code=201,
+)
+def process_segment(
+    incident_id: str,
+    payload: TextSegment,
+    incident_service: IncidentService = Depends(service),
+) -> ExtractionResult:
+    if payload.incident_id != incident_id:
+        raise SegmentIncidentMismatchError()
+
+    evidence = incident_service.list_evidence(incident_id)
+    known_sequences = {
+        int(item.metadata["segment_sequence"])
+        for item in evidence
+        if item.metadata.get("segment_sequence") is not None
+    }
+    extraction_service = ExtractionService()
+    result = extraction_service.process_segment(payload, known_sequences)
+    if result.sequence_disposition is not SequenceDisposition.ACCEPTED:
+        raise SegmentSequenceConflictError(result.sequence_disposition.value)
+
+    persisted_metadata = extraction_service.persisted_metadata(result)
+    incident_service.add_evidence(
+        incident_id,
+        EvidenceCreate(
+            evidence_id=extraction_service.evidence_id(payload),
+            session_id=payload.session_id,
+            evidence_type=EvidenceType.TEXT,
+            source=payload.source_type.value,
+            timestamp=result.processed_at,
+            metadata=persisted_metadata.model_dump(mode="json"),
+        ),
+    )
+    return result
 
 
 @router.post(

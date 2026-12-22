@@ -1,7 +1,6 @@
 """Application exception types and central FastAPI handlers."""
 
 import logging
-from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -34,20 +33,29 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_validation_error(
         _: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        safe_fields = [
+            {
+                "loc": list(error.get("loc", [])),
+                "type": error.get("type", "validation_error"),
+                "message": "Invalid field.",
+            }
+            for error in exc.errors()
+        ]
         return JSONResponse(
             status_code=422,
             content={
                 "error": {
                     "code": "VALIDATION_ERROR",
                     "message": "Request validation failed.",
-                    "fields": exc.errors(),
+                    "fields": safe_fields,
                 }
             },
         )
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled application exception", exc_info=exc)
+        # Do not serialize exception details: an exception may contain untrusted input.
+        logger.error("Unhandled application exception")
         return JSONResponse(
             status_code=500,
             content={
