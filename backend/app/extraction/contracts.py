@@ -70,6 +70,7 @@ class ExtractionResult(BaseModel):
     language: SegmentLanguage
     source_type: SegmentSourceType
     sequence_disposition: SequenceDisposition
+    pending_sensitive: str | None = None
     redacted_text: str
     entities: list[ExtractedEntity] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
@@ -83,5 +84,6 @@ class PersistedSegmentMetadata(BaseModel):
     segment_sequence: int
     language: SegmentLanguage
     source_type: SegmentSourceType
+    pending_sensitive: str | None = None
     entities: list[ExtractedEntity] = Field(default_factory=list)
 

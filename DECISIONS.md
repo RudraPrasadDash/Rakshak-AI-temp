@@ -45,3 +45,11 @@
 - **Decision:** The default SQLite URL is an absolute path derived from `backend/app/core/config.py`, so Alembic from `backend/` and Uvicorn from the repository root use the same database file.
 - **Reason:** The prior relative `sqlite:///./rakshak.db` default could create different files by working directory.
 - **Verification:** The configuration test asserts CWD-independent URLs, and Alembic upgrade was run from `backend/` against the canonical configuration.
+
+## D-007 — Use the existing evidence identifier as the segment uniqueness boundary
+
+- **Date:** 2026-12-22
+- **Decision:** Do not add an Alembic `0002` migration for segment sequencing. The deterministic evidence identifier already serves as a primary key for the `(incident_id, session_id, segment_sequence)` identity; a race at insertion is translated to `DUPLICATE_SEGMENT`.
+- **Alternatives:** Add a dedicated unique constraint or segment table; allow the second write to overwrite; rely only on a pre-insert read.
+- **Reason:** The existing primary key rejects the concurrent duplicate atomically, and the forced two-client test verifies one winner and one conflict without changing the schema.
+- **Consequences:** The database preserves uniqueness, but a future schema redesign must retain an equivalent atomic constraint.

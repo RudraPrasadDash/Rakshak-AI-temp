@@ -138,6 +138,6 @@ Phase 2 persists incident, session and evidence metadata with SQLAlchemy 2.x and
 
 ### Phase 3 implementation boundary
 
-Phase 3 accepts only user-provided text or transcript segments. It redacts configured credential and identity-number patterns before extraction or persistence, extracts phone numbers, supported UPI IDs, URLs and money amounts without fetching or executing them, and stores only redacted text plus derived metadata in the existing evidence JSON column. No schema migration is needed; Alembic revision `0001_create_incident_schema` remains unchanged.
+Phase 3 accepts only user-provided text or transcript segments. It redacts configured credential, payment-card and identity-number patterns before extraction or persistence, carries keyword context across contiguous segments without storing the secret, extracts phone numbers, UPI IDs, URLs and money amounts without fetching or executing them, and stores only redacted text plus derived metadata in the existing evidence JSON column. Concurrent duplicate segment writes are rejected by the existing evidence identifier primary key and mapped to the segment conflict contract. No schema migration is needed; Alembic revision `0001_create_incident_schema` remains unchanged.
 
 Only one phase is implemented at a time. The next phase starts only after the current phase’s exit criteria pass or a blocker is documented.

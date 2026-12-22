@@ -11,7 +11,7 @@
 ## Sensitive data
 
 - Never ask for OTPs, PINs, passwords or full authentication secrets.
-- Redact OTPs, PINs, passwords, Aadhaar numbers, PAN numbers and account numbers before logs, analytics or external model APIs.
+- Redact OTPs, PINs, passwords, Aadhaar numbers, PAN numbers, bank-account numbers, card numbers, CVVs and expiry dates before logs, analytics or external model APIs.
 - Phone numbers and UPI IDs may be retained only as incident evidence, with least-privilege access and a user-controlled deletion path.
 - Do not place sensitive values in URLs, exception messages, metrics, traces or test fixtures.
 - Text/transcript input must be redacted before persistence or logging; only redacted text and derived metadata may enter the evidence registry.

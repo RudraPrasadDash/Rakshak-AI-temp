@@ -10,7 +10,7 @@ _PHONE = re.compile(
     rf"(?<![{_DIGITS}])(?:\+?91[ \t-]*)?[6-9][{_DIGITS}](?:[ \t-]*[{_DIGITS}]){{8}}(?![{_DIGITS}])"
 )
 _UPI = re.compile(
-    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{2,}@(?:upi|oksbi|okaxis|okhdfcbank|okicici|ybl|ibl|axl|paytm|apl|sbi|hdfcbank|icici|axisbank)(?![A-Za-z0-9-])",
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{2,}@[A-Za-z][A-Za-z0-9-]{2,}(?![A-Za-z0-9-]|\.[A-Za-z])",
     re.IGNORECASE,
 )
 _URL = re.compile(r"(?<!\S)(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)

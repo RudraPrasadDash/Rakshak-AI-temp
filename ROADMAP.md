@@ -2,8 +2,8 @@
 
 ## Status
 
-- **Current phase:** Phase 3 complete — Evidence extraction
-- **Overall completion:** Phases 0–3 complete; redacted text extraction and privacy tests are implemented
+- **Current phase:** Phase 3 hardened and complete — Evidence extraction
+- **Overall completion:** Phases 0–3 complete; cross-segment redaction, payment-card coverage, privacy and concurrency tests are passing
 - **Blocked tasks:** None
 - **Architecture diagram:** `rakshak_v3_architecture.png` is referenced by AGENTS.md but absent from the repository
 
@@ -16,7 +16,7 @@
 
 ## Current phase
 
-Phase 3 provides independent text/transcript contracts, multilingual deterministic redaction, conservative entity extraction, segment ordering and a thin persistence API. It does not process audio/images, infer risk, fetch URLs or call AI services.
+Phase 3 provides independent text/transcript contracts, multilingual deterministic redaction, cross-segment sensitive-keyword context, conservative entity extraction, segment ordering, concurrency protection and a thin persistence API. It does not process audio/images, infer risk, fetch URLs or call AI services.
 
 ## Next phase
 

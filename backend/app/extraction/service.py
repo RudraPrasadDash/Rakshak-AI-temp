@@ -11,7 +11,7 @@ from backend.app.extraction.contracts import (
     TextSegment,
 )
 from backend.app.extraction.entities import extract_entities
-from backend.app.extraction.redaction import redact
+from backend.app.extraction.redaction import find_pending_sensitive, redact, redact_pending
 from backend.app.extraction.sequence import classify_sequence
 
 
@@ -19,11 +19,17 @@ class ExtractionService:
     """Redact first, then extract conservative entities from the redacted text."""
 
     def process_segment(
-        self, segment: TextSegment, known_sequences: set[int] | frozenset[int]
+        self,
+        segment: TextSegment,
+        known_sequences: set[int] | frozenset[int],
+        pending_sensitive: str | None = None,
     ) -> ExtractionResult:
         disposition = classify_sequence(segment.segment_sequence, known_sequences)
         redacted_text = redact(segment.text)
+        if pending_sensitive and disposition is SequenceDisposition.ACCEPTED:
+            redacted_text = redact_pending(redacted_text, pending_sensitive)
         entities = extract_entities(redacted_text)
+        next_pending_sensitive = find_pending_sensitive(segment.text)
         limitations = [
             "Rule matches are syntactic and do not verify ownership, legitimacy or fraud.",
             "Numbers spoken as words, obfuscated spellings and unseen provider formats may not match.",
@@ -39,6 +45,7 @@ class ExtractionService:
                 language=segment.language,
                 source_type=segment.source_type,
                 sequence_disposition=disposition,
+                pending_sensitive=next_pending_sensitive,
                 redacted_text=redacted_text,
                 entities=[],
                 limitations=limitations
@@ -58,6 +65,7 @@ class ExtractionService:
             language=segment.language,
             source_type=segment.source_type,
             sequence_disposition=disposition,
+            pending_sensitive=next_pending_sensitive,
             redacted_text=redacted_text,
             entities=entities,
             limitations=limitations,
@@ -80,5 +88,6 @@ class ExtractionService:
             segment_sequence=result.segment_sequence,
             language=result.language,
             source_type=result.source_type,
+            pending_sensitive=result.pending_sensitive,
             entities=result.entities,
         )

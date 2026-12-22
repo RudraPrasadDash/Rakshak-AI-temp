@@ -47,6 +47,21 @@ This file is append-only. Each entry records the scope, command, counts, failure
 - **Migration status:** Successful. `backend/pyproject.toml` now requires `>=3.12,<3.13`; documentation and task tracking were updated. The old `.venv` remains temporarily because the migration safety rule requires retaining it until verification is complete.
 - **Warnings:** One existing FastAPI/Starlette `TestClient` deprecation warning recommending `httpx2`; no test failure.
 
+## 2026-12-22 — Phase 3 hardening
+
+- **Module:** Evidence extraction hardening
+- **Python:** 3.12.16 in `/Users/rudraprasaddash/Rakshak-AI/.venv312`.
+- **Test-first command:** `../.venv312/bin/python -m pytest tests/test_extraction.py -q` from `backend/`.
+- **Initial failing result:** 13 failures. The failures exposed missing cross-segment pending context, password forms without a separator, card/CVV/expiry rules, unknown UPI suffix handling and concurrent duplicate error normalization.
+- **Fixes applied:** Added non-secret pending rule state across contiguous segments, multilingual/contextual redaction, payment-card/CVV/expiry rules, generic syntactically bounded UPI provider matching, and atomic duplicate-insert mapping to `DUPLICATE_SEGMENT`.
+- **Final test command:** `../.venv312/bin/python -m pytest -q` from `backend/`.
+- **Passed:** 63
+- **Failed:** 0
+- **Regression results:** All prior Phase 1, Phase 2 and Phase 3 tests pass. One existing Starlette `TestClient` deprecation warning remains; no test failed.
+- **Persistence status:** Only redacted text, sequence/language/source metadata, derived entities and a non-secret pending rule name are persisted in `evidence.metadata`. Raw input values are not persisted, logged or returned. No `0002` migration is needed because the existing deterministic evidence identifier primary key rejects the concurrent duplicate atomically.
+- **Remaining redaction gaps:** Numbers spoken as words, obfuscated or misspelled sensitive keywords, unusual separators/Unicode homoglyphs, values split across more than one following segment, and sensitive values not preceded by a supported keyword may not match. Generic UPI syntax cannot verify that a provider exists; rule matches are not identity or fraud verification. When uncertain, future rules should prefer redaction over retention.
+- This entry supersedes the earlier Phase 3 gap list for password separators and unsupported UPI suffixes: those two hardening cases are now covered by tests and implementation.
+
 ## 2026-12-22 — Phase 2 incident and session management
 
 - **Module:** Incident Intelligence foundation

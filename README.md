@@ -4,7 +4,7 @@ Rakshak AI is a web-first digital financial safety companion that detects evolvi
 
 ## Current status
 
-**Phase 3 — Evidence extraction is complete.** The repository contains a pure text/transcript extraction service with multilingual deterministic redaction, conservative entity extraction, privacy-safe validation errors and redacted-only persistence. Audio, OCR, AI and external services have not been added.
+**Phase 3 — Evidence extraction is complete and hardened.** The repository contains a pure text/transcript extraction service with multilingual deterministic redaction, cross-segment sensitive-keyword context, conservative entity extraction, privacy-safe validation errors, concurrency protection and redacted-only persistence. Audio, OCR, AI and external services have not been added.
 
 ## Repository guide
 

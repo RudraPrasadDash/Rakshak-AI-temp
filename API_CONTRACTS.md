@@ -1,6 +1,6 @@
 # Rakshak AI API Contracts
 
-These are contracts for the modular monolith. Phase 2 implements the incident, session and evidence endpoints below; later modules extend them without storing raw evidence in this layer.
+These are contracts for the modular monolith. Phases 2 and 3 implement the incident, session, evidence and text-segment endpoints below; later modules extend them without storing raw evidence in this layer.
 
 ## Contract conventions
 
@@ -144,7 +144,9 @@ All Phase 2 errors use `{ "error": { "code": "...", "message": "..." } }` with H
 
 The response contains `status` (`OK`, `ABSTAIN` or `ERROR`), redacted text, extracted entities, offsets into that redacted text, sequence disposition and limitations. `score` is only a deterministic entity-match indicator, not risk. Exact deterministic syntax matches report `confidence: 1.0`; this means the rule matched, not that the entity is verified or fraudulent. No entities returns `ABSTAIN` and is never a safety finding.
 
-Sensitive values are redacted before entity extraction and before evidence persistence. Supported redaction classes are OTP, PIN, password, Aadhaar, PAN and bank account numbers, including configured English, Hindi, Odia and romanized/code-mixed labels. Phone numbers, supported UPI IDs, URLs and money amounts remain as evidence entities. URLs are never fetched.
+Sensitive values are redacted before entity extraction and before evidence persistence. Supported redaction classes are OTP, PIN, password, Aadhaar, PAN, bank account, card number, CVV and expiry date, including configured English, Hindi, Odia and romanized/code-mixed labels. A keyword-only segment carries a non-secret pending-sensitive rule to the next contiguous segment; its bare value is redacted there. Phone numbers and syntactically valid UPI IDs (including previously unknown provider suffixes), URLs and money amounts remain as evidence entities. URLs are never fetched.
+
+`pending_sensitive` is internal extraction state, not user-supplied data. It may be persisted only as a rule name such as `OTP`, never as the preceding text. Entity offsets always refer to the final redacted text. A concurrent insert of the same incident/session/sequence is normalized to `409 DUPLICATE_SEGMENT`; the existing deterministic evidence identifier primary key provides the uniqueness boundary, so no `0002` migration is required.
 
 FastAPI validation errors expose only locations, types and generic messages; submitted input is removed from error responses and untrusted text is not logged.
 

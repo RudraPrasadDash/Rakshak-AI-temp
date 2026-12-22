@@ -14,6 +14,7 @@ from backend.app.extraction.errors import (
     SegmentSequenceConflictError,
 )
 from backend.app.extraction.service import ExtractionService
+from backend.app.incident.errors import EvidenceConflictError
 from backend.app.incident.models import EvidenceType
 from backend.app.incident.schemas import (
     CloseRequest,
@@ -115,23 +116,37 @@ def process_segment(
         for item in evidence
         if item.metadata.get("segment_sequence") is not None
     }
+    latest_sequence = max(known_sequences, default=0)
+    pending_sensitive = next(
+        (
+            item.metadata.get("pending_sensitive")
+            for item in evidence
+            if item.metadata.get("segment_sequence") == latest_sequence
+        ),
+        None,
+    )
     extraction_service = ExtractionService()
-    result = extraction_service.process_segment(payload, known_sequences)
+    result = extraction_service.process_segment(
+        payload, known_sequences, pending_sensitive=pending_sensitive
+    )
     if result.sequence_disposition is not SequenceDisposition.ACCEPTED:
         raise SegmentSequenceConflictError(result.sequence_disposition.value)
 
     persisted_metadata = extraction_service.persisted_metadata(result)
-    incident_service.add_evidence(
-        incident_id,
-        EvidenceCreate(
-            evidence_id=extraction_service.evidence_id(payload),
-            session_id=payload.session_id,
-            evidence_type=EvidenceType.TEXT,
-            source=payload.source_type.value,
-            timestamp=result.processed_at,
-            metadata=persisted_metadata.model_dump(mode="json"),
-        ),
-    )
+    try:
+        incident_service.add_evidence(
+            incident_id,
+            EvidenceCreate(
+                evidence_id=extraction_service.evidence_id(payload),
+                session_id=payload.session_id,
+                evidence_type=EvidenceType.TEXT,
+                source=payload.source_type.value,
+                timestamp=result.processed_at,
+                metadata=persisted_metadata.model_dump(mode="json"),
+            ),
+        )
+    except EvidenceConflictError as exc:
+        raise SegmentSequenceConflictError("DUPLICATE") from exc
     return result
 
 

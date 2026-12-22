@@ -45,6 +45,10 @@ Statuses: `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`. A task is `DONE` only after 
 | P3-04 | Extract conservative entities with redacted offsets | DONE | P3-02 | Phone, UPI, URL and money tests pass |
 | P3-05 | Enforce sequence ordering and privacy-safe errors | DONE | P3-02 | Duplicate/out-of-order and validation leak tests pass |
 | P3-06 | Verify persistence path and migration requirement | DONE | P3-02 | Alembic from 0001 passes; no 0002 needed |
+| P3-07 | Harden cross-segment sensitive keyword context | DONE | P3-03, P3-05 | English, Hindi and Odia keyword/value tests plus API persistence test pass |
+| P3-08 | Add password, card, CVV and expiry redaction rules | DONE | P3-03 | Synthetic separator and multilingual payment-card tests pass |
+| P3-09 | Accept unknown syntactically valid UPI provider suffixes | DONE | P3-04 | Unknown suffix entity test passes; URL/email boundary remains protected |
+| P3-10 | Normalize concurrent duplicate segment writes | DONE | P3-05, P3-06 | Forced concurrent request test yields one 201 and one `409 DUPLICATE_SEGMENT` |
 
 ## Phase 4 — Behavioural threat detection
 

@@ -1,6 +1,8 @@
 """Synthetic tests for redaction, entity extraction and segment persistence."""
 
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 from fastapi import FastAPI
@@ -212,3 +214,142 @@ def test_validation_errors_do_not_echo_submitted_text(
     assert response.status_code == 422
     assert secret not in response.text
     assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("language", "keyword", "digits"),
+    [
+        ("en", "OTP:", "12 34 56"),
+        ("hi", "पिन नंबर:", "१२-३४-५६"),
+        ("or", "ଓଟିପି:", "୧୨-୩୪-୫୬"),
+    ],
+)
+def test_sensitive_keyword_context_redacts_bare_digits_in_next_segment(
+    language: str, keyword: str, digits: str
+) -> None:
+    service = ExtractionService()
+    first = TextSegment(
+        incident_id="incident-context",
+        session_id="session-context",
+        segment_sequence=1,
+        language=language,
+        source_type="TRANSCRIPT",
+        text=keyword,
+    )
+    second = first.model_copy(update={"segment_sequence": 2, "text": digits})
+
+    first_result = service.process_segment(first, set())
+    second_result = service.process_segment(
+        second, {1}, pending_sensitive=first_result.pending_sensitive
+    )
+
+    assert first_result.pending_sensitive is not None
+    assert "REDACTED" in second_result.redacted_text
+    assert digits not in second_result.redacted_text
+
+
+def test_segment_api_persists_pending_sensitive_context_between_requests(
+    extraction_client: tuple[TestClient, FastAPI],
+) -> None:
+    client, _ = extraction_client
+    incident_id, session_id = _incident_and_session(client)
+    base = {
+        "incident_id": incident_id,
+        "session_id": session_id,
+        "language": "en",
+        "source_type": "TRANSCRIPT",
+    }
+
+    first = client.post(
+        f"/api/v1/incidents/{incident_id}/segments",
+        json={**base, "segment_sequence": 1, "text": "OTP:"},
+    )
+    second = client.post(
+        f"/api/v1/incidents/{incident_id}/segments",
+        json={**base, "segment_sequence": 2, "text": "12 34 56"},
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert second.json()["redacted_text"] == "[REDACTED_OTP]"
+    assert "12 34 56" not in second.text
+
+
+@pytest.mark.parametrize(
+    ("text", "secret"),
+    [
+        ("my password is Tiger123", "Tiger123"),
+        ("my password Tiger123", "Tiger123"),
+        ("mera password tiger123", "tiger123"),
+    ],
+)
+def test_password_without_colon_is_redacted(text: str, secret: str) -> None:
+    result = redact(text)
+
+    assert "[REDACTED_PASSWORD]" in result
+    assert secret not in result
+
+
+@pytest.mark.parametrize(
+    ("text", "marker", "secret"),
+    [
+        ("card number: 4111 1111 1111 1111", "[REDACTED_CARD_NUMBER]", "4111 1111 1111 1111"),
+        ("CVV: 123", "[REDACTED_CVV]", "123"),
+        ("expiry date: 09/29", "[REDACTED_EXPIRY_DATE]", "09/29"),
+        ("कार्ड नंबर: ४१११-११११-११११-११११", "[REDACTED_CARD_NUMBER]", "४१११-११११-११११-११११"),
+        ("cvv: १२३", "[REDACTED_CVV]", "१२३"),
+        ("ମেয়ାଦ ତାରିଖ: ०९/२९", "[REDACTED_EXPIRY_DATE]", "०९/२९"),
+    ],
+)
+def test_card_cvv_and_expiry_are_redacted(text: str, marker: str, secret: str) -> None:
+    result = redact(text)
+
+    assert marker in result
+    assert secret not in result
+
+
+def test_unknown_upi_provider_suffix_is_extracted() -> None:
+    entities = extract_entities("Pay to citizen@newbankhandle")
+
+    assert [(entity.entity_type, entity.value) for entity in entities] == [
+        ("UPI_ID", "citizen@newbankhandle")
+    ]
+
+
+def test_concurrent_same_session_and_sequence_has_one_winner(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database_url = f"sqlite+pysqlite:///{tmp_path / 'concurrent.db'}"
+    settings = Settings(environment="test", database_url=database_url)
+    setup_app = create_app(settings)
+    with TestClient(setup_app) as setup_client:
+        incident_id, session_id = _incident_and_session(setup_client)
+
+    barrier = Barrier(2)
+    original_process = ExtractionService.process_segment
+
+    def synchronized_process(self, segment, known_sequences, pending_sensitive=None):
+        result = original_process(self, segment, known_sequences, pending_sensitive)
+        barrier.wait(timeout=5)
+        return result
+
+    monkeypatch.setattr(ExtractionService, "process_segment", synchronized_process)
+    payload = {
+        "incident_id": incident_id,
+        "session_id": session_id,
+        "segment_sequence": 1,
+        "language": "en",
+        "source_type": "TEXT",
+        "text": "hello",
+    }
+
+    def submit() -> tuple[int, str | None]:
+        with TestClient(create_app(settings)) as client:
+            response = client.post(f"/api/v1/incidents/{incident_id}/segments", json=payload)
+            return response.status_code, response.json().get("error", {}).get("code")
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: submit(), range(2)))
+
+    assert sorted(status for status, _ in results) == [201, 409]
+    assert [code for status, code in results if status == 409] == ["DUPLICATE_SEGMENT"]
