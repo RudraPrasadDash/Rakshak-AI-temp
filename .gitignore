@@ -1,0 +1,24 @@
+# Python environments
+.venv/
+.venv*/
+
+# Python bytecode and caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Coverage reports
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+coverage.json
+
+# Local build metadata
+*.egg-info/
+rakshak.db
